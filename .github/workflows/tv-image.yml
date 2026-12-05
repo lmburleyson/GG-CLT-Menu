@@ -1,0 +1,70 @@
+name: Update TV image
+on:
+  push:
+    branches: [menu-data]
+    paths: ['menu/**', '!menu/tv.png']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: tv-image
+  cancel-in-progress: true
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main, path: site }
+      - uses: actions/checkout@v4
+        with: { ref: menu-data, path: data }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install playwright && playwright install --with-deps chromium
+      - name: Draw the menu
+        run: |
+          cat > render.py <<'PY'
+          import json, pathlib, urllib.request
+          from playwright.sync_api import sync_playwright
+          data_dir = pathlib.Path("data/menu")
+          f = data_dir / "clt.json"
+          if not f.exists():
+              raise SystemExit(0)
+          menu = json.loads(f.read_text(encoding="utf-8"))["data"]
+          photos = {p.stem: p.read_text() for p in data_dir.glob("photos/*.txt")}
+          with sync_playwright() as p:
+              browser = p.chromium.launch()
+              ctx = browser.new_context(viewport={"width": 1920, "height": 1080})
+              ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith(("file:", "data:", "blob:")) else r.abort())
+              app = ctx.new_page()
+              app.goto(pathlib.Path("site/index.html").resolve().as_uri())
+              app.wait_for_function("!!(window.__menu && window.__menu.tvPoster)")
+              draw = "([m, ph]) => window.__menu.tvPoster(m, ph)"
+              out = app.evaluate(draw, [menu, photos])
+              # photos still stored only with the old all-stores site
+              for key in out["need"]:
+                  url = "https://raw.githubusercontent.com/lmburleyson/GG-Menu/menu-data/menu/photos/%s.txt" % key
+                  try:
+                      photos[key] = urllib.request.urlopen(url, timeout=30).read().decode()
+                  except Exception as e:
+                      print("missing photo", key, e)
+              out = app.evaluate(draw, [menu, photos])
+              tv = ctx.new_page()
+              tv.set_content("<style>" + out["css"] + "body{margin:0}</style>" + out["html"])
+              tv.evaluate("document.fonts.ready.then(() => 1)")
+              tv.wait_for_timeout(2000)
+              tv.screenshot(path=str(data_dir / "tv.png"))
+              browser.close()
+          PY
+          python render.py
+      - name: Save the image
+        working-directory: data
+        run: |
+          [ -f menu/tv.png ] || exit 0
+          git config user.name "tv-image"
+          git config user.email "actions@users.noreply.github.com"
+          git add menu/tv.png
+          git diff --cached --quiet && exit 0
+          git commit -m "TV image"
+          for i in 1 2 3; do git pull --rebase origin menu-data && git push origin HEAD:menu-data && exit 0; sleep 5; done
+          exit 1
