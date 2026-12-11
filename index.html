@@ -107,6 +107,19 @@
 .poster .g2 .c .tr .tyl { margin-top: 0; }
 .poster .ph3 .pc .lb .tyl { font-size: 13px; font-weight: 600; margin-top: 3px; }
 .poster .out .ty, .poster .out .tyl { opacity: .5; }
+
+/* tier in the section title (option: tierTitle) */
+.poster .ttl .tier { color: var(--ac); }
+/* price tiles grow when few strains are in stock (option: growPrices) */
+.poster .ld.big { grid-template-columns: 1fr 1fr !important; gap: 10px; }
+.poster .ld.big .lt { padding: 14px 20px; border-radius: 14px; display: flex; flex-direction: column; justify-content: center; }
+.poster .ld.big .q { font-size: 24px; }
+.poster .ld.big .p { margin-top: 6px; letter-spacing: -.04em; }
+.poster .ld.big .n { font-size: 18px; }
+.poster .ld.med { grid-template-columns: 1fr 1fr !important; }
+.poster .ld.med .lt { padding: 10px 14px; }
+.poster .ld.med .p { font-size: 34px; }
+.poster .lst.after-big { margin-top: 22px; }
 </style>
 <style>
 /* ===== the app around the poster ===== */
@@ -164,6 +177,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .lede { margin: 0 0 18px; color: var(--muted); max-width: 64ch; font-size: 15px; }
 h2.h { font-family: var(--head); font-weight: 800; font-size: 26px; letter-spacing: -.025em; margin: 0 0 4px; }
 
+/* TV layout options (Edit tab) */
+.opts { display: flex; flex-direction: column; gap: 14px; }
+.opt .hint { margin: 6px 0 0 4px; }
 /* hide-sold-out switch */
 .switch { display: inline-flex; align-items: center; gap: 10px; border: 1px solid var(--line); background: var(--panel2); border-radius: 999px; padding: 7px 14px 7px 8px; font-weight: 600; font-size: 14px; text-align: left; }
 .switch .k { width: 36px; height: 22px; border-radius: 999px; background: #3a3566; position: relative; flex: none; transition: background .15s; }
@@ -336,6 +352,11 @@ h2.h { font-family: var(--head); font-weight: 800; font-size: 26px; letter-spaci
 
   /* strain type: its own field, shown as a small line under the name */
   var TYPES = ["Sativa", "Indica", "Hybrid"];
+  /* TV layout options: [setting, switch label, what it does] */
+  var OPTS = [
+    ["hideEmpty", "Hide sections that are sold out", "When every strain in a section is sold out, that section is left off the TV and the other panels get wider to fill the screen."],
+    ["growPrices", "Bigger prices when stock is low", "When Gold label or Flower has only a few strains in stock, its price tiles get bigger so the panel doesn't look empty. They shrink back as strains come in."],
+    ["tierTitle", "Tier in the section title", "Shows \"Tier 1\" or \"Tier 2\" next to the section name, taken from the start of its small line (for example \"Tier 1 · 3.5g · mix any\")."]];
   var KNOWN_TYPE = { "wedding cake": "Indica", "limoncello": "Hybrid", "sour tangie": "Sativa", "gelato": "Hybrid", "bubba kush": "Indica", "gorilla madness": "Indica", "banana punch": "Hybrid", "amnesia": "Sativa", "blue dream": "Sativa",
     "acapulco gold": "Sativa", "columbian gold": "Sativa", "durban poison": "Sativa", "hindu kush": "Indica", "og kush": "Hybrid", "raspberry gas": "Hybrid", "super glue": "Hybrid", "super runtz": "Hybrid", "zoap": "Hybrid",
     "black ice": "Indica", "cereal milk": "Hybrid", "green crack": "Sativa", "gumbo": "Indica", "kush mintz": "Hybrid", "motorbreath": "Indica", "strawberry mimosa": "Hybrid", "sundae driver": "Hybrid",
@@ -359,7 +380,7 @@ h2.h { font-family: var(--head); font-weight: 800; font-size: 26px; letter-spaci
   var PANELS = [{ x: 18, w: 428, cls: "p-hash" }, { x: 455, w: 388, cls: "p-pre" }, { x: 852, w: 489, cls: "p-gold" }, { x: 1350, w: 551, cls: "p-flower" }];
   function sec(role, o) { return Object.assign({ id: "clt1." + role, role: role, title: "", tag: "", sub: "", footer: "", dealNote: "", each: "", unit: "", deal: false, max: 0, ladder: [], items: [] }, o); }
   function makeMenu() {
-    return { name: "CLT", hideOut: false, tvs: [{ id: "clt1", name: "CLT menu", file: "CLT-menu", kind: "clt", title: "CLT Menu", sections: [
+    return { name: "CLT", hideOut: false, hideEmpty: true, growPrices: true, tierTitle: true, tvs: [{ id: "clt1", name: "CLT menu", file: "CLT-menu", kind: "clt", title: "CLT Menu", sections: [
       sec("hash", { panel: 0, kind: "photos2", title: "Hash holes", sub: "Monday · Nov 23", footer: "1.5 gram · live rosin core. Prices post Monday.",
         items: [it("Durban Poison", "Sativa · sweet spice and anise", { photo: "durban" }), it("GSC", "Girl Scout Cookies · Samoa, caramel and coconut", { photo: "gsc" }), it("Miracle Alien Cookies", "Hybrid · creamy citrus diesel", { photo: "mac" }), it("OG Kush", "Hybrid · pine, lemon, and earth", { photo: "ogk" })] }),
       sec("preroll", { panel: 1, kind: "list", title: "Pre-rolls", sub: "1 gram · mix any", unit: "1g",
@@ -392,6 +413,8 @@ h2.h { font-family: var(--head); font-weight: 800; font-size: 26px; letter-spaci
       });
     });
     s.name = s.name || "CLT"; s.hideOut = !!s.hideOut; s.tvs = [t];
+    /* TV layout options, on unless someone turned them off */
+    OPTS.forEach(function (o) { s[o[0]] = s[o[0]] !== false; });
     return s;
   }
 
@@ -452,7 +475,25 @@ h2.h { font-family: var(--head); font-weight: 800; font-size: 26px; letter-spaci
   function shown(sc) { return menu.hideOut ? sc.items.filter(function (i) { return !i.out; }) : sc.items; }
   /* 3.5g tiers: the quantity is a number of bags, shown as grams (2 → 7g) */
   function qLbl(sc, q) { var m = String(q).trim(); return sc.unit === "3.5g" && /^\d+$/.test(m) ? Number(m) * 3.5 + "g" : q; }
-  function cHdr(sc) { return '<div class="hdr"><h3 class="ttl">' + esc(sc.title) + "</h3>" + (sc.sub ? '<div class="sb">' + esc(sc.sub) + "</div>" : "") + "</div>"; }
+  /* "Tier 1 · 3.5g · mix any" → title "Gold label Tier 1", small line "3.5g · mix any" */
+  function cHdr(sc) {
+    var title = esc(sc.title), sub = sc.sub || "", m = menu.tierTitle ? /^\s*(tier\s*\d+)\s*·\s*([\s\S]*)$/i.exec(sub) : null;
+    if (m) { title += ' <span class="tier">' + esc(m[1]) + "</span>"; sub = m[2]; }
+    return '<div class="hdr"><h3 class="ttl">' + title + "</h3>" + (sub ? '<div class="sb">' + esc(sub) + "</div>" : "") + "</div>";
+  }
+  function inStock(sc) { return sc.items.filter(function (i) { return !i.out; }).length; }
+  /* growPrices: 1-2 strains in stock → big 2x2 tiles, 3-6 → medium 2x2, 7+ → the normal row */
+  function priceSize(sc) { if (!menu.growPrices) return ""; var n = inStock(sc); return n <= 2 ? "big" : n <= 6 ? "med" : ""; }
+  function cLadderSized(sc, w, two, crowded) {
+    var lvl = priceSize(sc), h = cLadder(sc, false, two);
+    if (!lvl || !h) return h;
+    h = h.replace('<div class="ld', '<div class="ld ' + lvl);
+    if (lvl === "big") {
+      var tile = (w - 22 - 10) / 2, fs = Math.floor(Math.min(crowded ? 52 : 76, tile * 0.215)), th = Math.floor(Math.min(crowded ? 120 : 200, 110 + fs * 1.1));
+      h = h.split('<div class="lt').join('<div style="min-height:' + th + 'px" class="lt').split('<span class="p">').join('<span class="p" style="font-size:' + fs + 'px">');
+    }
+    return h;
+  }
   function cLadder(sc, noBest, two) {
     var n = sc.ladder.length; if (!n) return "";
     return (sc.each ? '<div class="ea"><span class="pl gd">' + esc(sc.each) + "</span></div>" : "") +
@@ -466,7 +507,7 @@ h2.h { font-family: var(--head); font-weight: 800; font-size: 26px; letter-spaci
     }).join("");
   }
   function cols(n, max) { return ' style="grid-template-columns:repeat(' + Math.max(1, Math.min(max, n)) + ',1fr)"'; }
-  function cSec(sc) {
+  function cSec(sc, w, first, crowded) {
     var list = shown(sc);
     if (sc.kind === "photos2") {
       return '<div class="sec grow">' + cHdr(sc) + (sc.ladder.length ? '<div class="hl">' + cLadder(sc, true) + "</div>" : "") + '<div class="ph2"' + cols(list.length, 2) + ">" + list.map(function (i) {
@@ -474,24 +515,38 @@ h2.h { font-family: var(--head); font-weight: 800; font-size: 26px; letter-spaci
       }).join("") + "</div>" + (sc.footer ? '<div class="ft">' + esc(sc.footer) + "</div>" : "") + "</div>";
     }
     if (sc.kind === "list") {
-      return '<div class="sec grow">' + cHdr(sc) + cLadder(sc, false, sc.role === "preroll") + cBanners(sc) + '<ul class="lst">' + inFirst(list).map(function (i) {
+      return '<div class="sec grow">' + cHdr(sc) + cLadderSized(sc, w, sc.role === "preroll", crowded) + cBanners(sc) + '<ul class="lst' + (priceSize(sc) === "big" ? " after-big" : "") + '">' + inFirst(list).map(function (i) {
+        return '<li class="' + (i.out ? "out" : "") + '"><span class="nmw"><span class="nm">' + esc(i.name) + "</span>" + tyLine(i) + "</span>" + (i.out ? soPill() : dealOn(i) ? '<span class="pl gd">Discounted</span>' : "") + "</li>";
+      }).join("") + "</ul></div>";
+    }
+    if (sc.kind === "grid2" && priceSize(sc) === "big") {
+      return '<div class="sec">' + cHdr(sc) + cLadderSized(sc, w, false, crowded) + cBanners(sc) + '<ul class="lst after-big">' + inFirst(list).map(function (i) {
         return '<li class="' + (i.out ? "out" : "") + '"><span class="nmw"><span class="nm">' + esc(i.name) + "</span>" + tyLine(i) + "</span>" + (i.out ? soPill() : dealOn(i) ? '<span class="pl gd">Discounted</span>' : "") + "</li>";
       }).join("") + "</ul></div>";
     }
     if (sc.kind === "grid2") {
-      return '<div class="sec">' + cHdr(sc) + cLadder(sc) + cBanners(sc) + '<div class="g2">' + inFirst(list).map(function (i) {
+      return '<div class="sec">' + cHdr(sc) + cLadderSized(sc, w, false, crowded) + cBanners(sc) + '<div class="g2">' + inFirst(list).map(function (i) {
         if (i.out) return '<div class="c out"><span class="nm">' + esc(i.name) + '</span><span class="tr">' + tyLine(i) + soPill() + "</span></div>";
         return '<div class="c' + (dealOn(i) ? " dl" : "") + '"><span class="nmw"><span class="nm">' + esc(i.name) + "</span>" + tyLine(i) + "</span>" + (dealOn(i) ? '<span class="pl gd">Discounted</span>' : "") + "</div>";
       }).join("") + "</div></div>";
     }
-    return '<div class="div"></div><div class="sec grow">' + cHdr(sc) + cLadder(sc) + '<div class="ph3"' + cols(list.length, 3) + ">" + list.map(function (i) {
+    return (first ? "" : '<div class="div"></div>') + '<div class="sec grow">' + cHdr(sc) + cLadder(sc) + '<div class="ph3"' + cols(list.length, 3) + ">" + list.map(function (i) {
       return '<div class="pc' + (i.out ? " out" : "") + '"><div class="ph' + (photoURL(i.photo) ? "" : " none") + '"' + bgs(i) + '></div><div class="lb"><b>' + esc(i.name) + "</b>" + tyLine(i) + (i.out ? soPill() : "") + "</div></div>";
     }).join("") + "</div></div>";
   }
   function posterHTML() {
     var tv = TV();
-    var panels = PANELS.map(function (p, idx) {
-      return '<div class="pn ' + p.cls + '" style="left:' + p.x + "px;width:" + p.w + 'px">' + tv.sections.filter(function (x) { return x.panel === idx; }).map(cSec).join("") + "</div>";
+    /* hideEmpty: a section with nothing in stock is left off, and a panel with no sections left is dropped */
+    var use = PANELS.map(function (p, idx) {
+      return { p: p, secs: tv.sections.filter(function (x) { return x.panel === idx && (!menu.hideEmpty || inStock(x) > 0); }) };
+    }).filter(function (u) { return u.secs.length; });
+    if (!use.length) use = PANELS.map(function (p, idx) { return { p: p, secs: tv.sections.filter(function (x) { return x.panel === idx; }) }; });
+    var left = PANELS[0].x, right = PANELS[PANELS.length - 1].x + PANELS[PANELS.length - 1].w, gap = 9;
+    var room = right - left - gap * (use.length - 1), wsum = use.reduce(function (a, u) { return a + u.p.w; }, 0), x = left;
+    var panels = use.map(function (u, k) {
+      var w = k === use.length - 1 ? right - x : Math.round(room * u.p.w / wsum), crowded = u.secs.length > 1;
+      var h = '<div class="pn ' + u.p.cls + '" style="left:' + x + "px;width:" + w + 'px">' + u.secs.map(function (sc, j) { return cSec(sc, w, j === 0, crowded); }).join("") + "</div>";
+      x += w + gap; return h;
     }).join("");
     return '<div class="poster clt"><img class="logo" alt="" src="' + LOGO + '"><div class="hd"><div class="th">THCA</div><h1>' + esc(tv.title) + "</h1></div>" + panels + "</div>";
   }
@@ -544,6 +599,9 @@ h2.h { font-family: var(--head); font-weight: 800; font-size: 26px; letter-spaci
   function viewEdit() {
     var tv = TV();
     var h = '<p class="lede">Open a section to change its names, types, photos, prices and discounts. Typing saves on its own.</p>' +
+      '<details class="ed" data-open="opts"' + (ui.open.opts ? " open" : "") + '><summary><b>TV layout options</b><span>' + OPTS.filter(function (o) { return menu[o[0]]; }).length + " of " + OPTS.length + ' on</span></summary><div class="ed-b"><div class="opts">' +
+      OPTS.map(function (o) { return '<div class="opt"><button class="switch" type="button" role="switch" data-act="opt" data-opt="' + o[0] + '" aria-checked="' + !!menu[o[0]] + '"><span class="k"></span>' + esc(o[1]) + '</button><p class="hint">' + esc(o[2]) + "</p></div>"; }).join("") +
+      "</div></div></details>" +
       '<details class="ed" data-open="menu"' + (ui.open.menu ? " open" : "") + '><summary><b>Menu title</b><span>' + esc(tv.title) + '</span></summary><div class="ed-b"><div class="fields">' +
       '<label class="lab">Title at the top of the TV<input class="in" data-k="tv" data-f="title" value="' + esc(tv.title) + '"></label></div></div></details>';
     tv.sections.forEach(function (sc) {
@@ -1211,6 +1269,7 @@ h2.h { font-family: var(--head); font-weight: 800; font-size: 26px; letter-spaci
     if (act === "syOff") { dropKey(); var om = $("#smodal"); if (om) om.remove(); say("This device stopped syncing. Its changes stay here."); syncNow(); return; }
     var sc = t.dataset.sid ? findSec(t.dataset.sid) : null, y = window.scrollY, changed = true;
     if (act === "hideOut") { menu.hideOut = !menu.hideOut; say(menu.hideOut ? "Sold-out strains are off the TV image." : "Sold-out strains show on the TV again."); }
+    else if (act === "opt") { var ok = t.dataset.opt; menu[ok] = !menu[ok]; OPTS.forEach(function (o) { if (o[0] === ok) say(o[1] + (menu[ok] ? ": on." : ": off.")); }); }
     else if (act === "toggle") { var i = sc && findItem(sc, t.dataset.iid); if (i) i.out = !i.out; }
     else if (act === "allIn" && sc) sc.items.forEach(function (x) { x.out = false; });
     else if (act === "allOut" && sc) sc.items.forEach(function (x) { x.out = true; });
@@ -1218,7 +1277,7 @@ h2.h { font-family: var(--head); font-weight: 800; font-size: 26px; letter-spaci
     else if (act === "delItem" && sc) sc.items = sc.items.filter(function (x) { return x.id !== t.dataset.iid; });
     else if (act === "addLad" && sc) sc.ladder.push(ld("", "", ""));
     else if (act === "delLad" && sc) sc.ladder = sc.ladder.filter(function (l) { return l.id !== t.dataset.lid; });
-    else if (act === "reset") { var keep = menu.hideOut; menu = makeMenu(); menu.hideOut = keep; say("Menu reset."); }
+    else if (act === "reset") { var keep = menu; menu = makeMenu(); menu.hideOut = keep.hideOut; OPTS.forEach(function (o) { menu[o[0]] = keep[o[0]]; }); say("Menu reset."); }
     else changed = false;
     if (!changed) return;
     if (act === "reset" || act === "delItem") prunePhotos();
